@@ -7,7 +7,7 @@ test('Warp nacelles occupy the right fraction of the ship length on each side', 
   // Approximate side elevations from Ex Astris Scientia. Ignore the bow
   // and look only at the outboard strip clear of each saucer and pylon.
   for (const [id, fraction, clearOfBow] of [
-    ['voyager', .32, .56], ['excelsior', .54, .40], ['enterprise-b', .54, .40],
+    ['voyager', .286, .56], ['excelsior', .54, .40], ['enterprise-b', .54, .40],
     ['enterprise-e', .48, .47], ['discovery', .58, .30], ['rio-grande', .59, .30]
   ]) {
     const ship = ships.find(s => s.id === id);
@@ -22,6 +22,44 @@ test('Warp nacelles occupy the right fraction of the ship length on each side', 
       }
       assert.ok(Math.abs(stern - bow - fraction) < .035, id + ' nacelle length ' + (stern - bow));
     }
+  }
+});
+
+test('Voyager has a continuous fantail behind the nacelles and an aft-set bridge', () => {
+  const ship = ships.find(s => s.id === 'voyager');
+  const {coords} = model(ship, true).surfaces[0];
+  const engines = [[], []], bridge = [], deck = [];
+  for (let i = 0; i < coords.length; i += 3) {
+    const x = coords[i], y = coords[i+1], z = coords[i+2] + ship.length / 2;
+    if (y > ship.height * .48) bridge.push(z);
+    if (z > 215 && Math.abs(x) > 54) engines[Number(x > 0)].push({y,z});
+    if (z > ship.length - 4) deck.push(Math.abs(x));
+  }
+  // The aft projection belongs to the centreline shuttlebay, not the engines.
+  assert.ok(deck.length && Math.max(...deck) < 12);
+  assert.ok(bridge.length && Math.abs((Math.min(...bridge) + Math.max(...bridge))/2 - 138) < 4);
+  for (const engine of engines) {
+    const zs = engine.map(p => p.z);
+    assert.ok(Math.abs(Math.min(...zs) - 233) < 3);
+    assert.ok(Math.abs(Math.max(...zs) - 331) < 3);
+    assert.ok(engine.every(p => p.y < -4));
+  }
+});
+
+test('Voyager narrows behind the saucer before the lowered pylons', () => {
+  const ship = ships.find(s => s.id === 'voyager');
+  const {coords} = model(ship, true).surfaces[0];
+  // Intersect triangle edges rather than relying on a particular hull mesh.
+  for (const [z, width] of [[45, 88], [130, 129], [200, 87], [227, 54]]) {
+    let beam = 0;
+    for (let i = 0; i < coords.length; i += 3) {
+      const j = i % 9 === 6 ? i - 6 : i + 3;
+      const a = coords[i+2] + ship.length/2, b = coords[j+2] + ship.length/2;
+      if ((a < z) === (b < z)) continue;
+      const x = coords[i] + (coords[j]-coords[i]) * (z-a) / (b-a);
+      beam = Math.max(beam, 2 * Math.abs(x));
+    }
+    assert.ok(Math.abs(beam - width) < 4, 'beam at ' + z + ' m is ' + beam);
   }
 });
 

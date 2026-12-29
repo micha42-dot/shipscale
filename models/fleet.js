@@ -159,10 +159,38 @@ export function fleet(THREE, ship) {
     const victory = id === 'victory' || shape === 'victory';
     const w = superShip ? 17 : resurgent ? 27.5 : 30;
     const h = superShip ? 4 : 7;
-    const hullTop = (x,z) => .3 + (h-.3)*(z+55)/100 - (h-1.4)*x/w;
+    const ribs=resurgent ? [[-55,.7,.42],[-41,5,1.08],[-23,10.6,2.1],[-5,16.3,3.2],
+      [7,20.8,4],[12,19.5,4.4],[36,w,5.9],[45,w-2,6.3]] : null;
+    const hullTop = (x,z) => {
+      if(!resurgent) return .3 + (h-.3)*(z+55)/100 - (h-1.4)*x/w;
+      // Seat the dorsal panels and turrets on the reshaped armour.
+      const i=ribs.findIndex(([station])=>station>=z);
+      const a=ribs[i-1], b=ribs[i];
+      const [,beam,t]=mix(a,b,(z-a[0])/(b[0]-a[0]));
+      return .7+t*(1-.82*Math.max(0,(x/beam-.2)/.8));
+    };
     // Port and starboard upper/lower armour, with the inset equatorial trench.
     const tip = [0,0,-55];
-    pair(() => {
+    if(resurgent) {
+      // The Finalizer's upper and lower hulls project beyond the recessed
+      // forward hangar. Leave the slot open all the way through in profile.
+      const shell=[[1,0],[1,.18],[.2,1],[-.2,1],[-1,.18],[-1,0]];
+      for(const s of [-1,1]) {
+        const cross=s>0?shell:shell.map(([x,y])=>[x,-y]).reverse();
+        loft(ribs.map(([z,b,t])=>[z,b,t,s*.7]),cross,.8,1);
+        pair(()=>{
+          for(let i=1;i<ribs.length;i++) {
+            const [z0,b0,t0]=ribs[i-1],[z,b,t]=ribs[i];
+            panels([b0*.2,s*(.7+t0),z0],[b0,s*(.7+.18*t0),z0],
+              [b,s*(.7+.18*t),z],[b*.2,s*(.7+t),z],Math.ceil((z-z0)/4),6);
+          }
+        });
+      }
+      loft([[-26,8.5,1],[-10,13,1.2],[11,18,1.4],[36,25,1.5],[45,24,1.5]],bevel,.8,1);
+      pair(()=>{
+        for(let i=0;i<5;i++) block(1+i*1.6,0,-26,.28,1.5,.75);
+      });
+    } else pair(() => {
       for (const s of [1,-1]) {
         const a = [0,s*.3,-55], b = [w,s*1.4,45], c = [0,s*h,45];
         const d = [w*.96,0,45];
@@ -278,7 +306,6 @@ export function fleet(THREE, ship) {
       if(resurgent) {
         tower(0,10,33,8,1.8,11);
         pod(0,12,33,15,2.5,6);
-        pair(() => plate(1,2,[[4,-43],[19,-2],[18,10],[3,12]]));
         disc(0,-4.5,25,6,1.5,7);
         ball(0,-4.8,25,5.8,2,5.8);
       } else {
@@ -888,10 +915,22 @@ export function fleet(THREE, ship) {
   }
 
   function invisibleHand() {
-    loft([[-72,3,6],[-67,6,9],[-53,8,9],[-32,6,8],[8,7,7],[45,10,8],[59,8,5]],20,.5,2);
+    // The Providence-class hangar passes from port to starboard. Keep the
+    // original rounded hull above and below it, with a deck on each lip.
+    const fore=[-12,6.6,7.5], aft=[11,7.3,7.2];
+    loft([[-72,3,6],[-67,6,9],[-53,8,9],[-32,6,8],fore],20,.5,2);
+    loft([aft,[45,10,8],[59,8,5]],20,.5,2);
+    for(const s of [-1,1]) {
+      const arc=sequence(9,i=>(i+1)*PI/10);
+      loft([fore,aft],arc.map(a=>[s*cos(a),s*sin(a)]),.8,2);
+      plate(s*2.7,1.5,[[-7.6,-12],[7.6,-12],[10.8,11],[-10.8,11]]);
+    }
     pair(()=>{
       ball(6,0,-49,3,6,14);
-      plate(0,4,[[5,-31],[12.6,24],[10,56],[4,49]]);
+      plate(0,4,[[5,-31],[7.6,-12],[4,-12]]);
+      plate(0,4,[[4,11],[10.8,11],[12.6,24],[10,56],[4,49]]);
+      block(6.6,0,-12.5,2,7,1);
+      block(9.7,0,11.5,2.2,7,1);
       pod(9,0,37,7.2,10,41,16);
       engine(8.6,0,64,4);
       engine(4,-4,63,3);

@@ -2,11 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ships} from '../data/catalog.js';
 import {model} from '../model.js';
+import {Ray, Vector3} from '../vendor/three.module.min.js';
 
 function hull(id) {
   const ship = ships.find(s => s.id === id);
   return {ship, coords: model(ship, true).surfaces[0].coords};
 }
+
+// Probe the side silhouette from port to starboard, including triangles
+// spanning the opening without a vertex inside the sampled region.
+function sideProfile(id) {
+  const {ship, coords} = hull(id);
+  const ray = new Ray(new Vector3(), new Vector3(1, 0, 0));
+  const [a, b, c, hit] = Array.from({length: 4}, () => new Vector3());
+  return (station, height) => {
+    ray.origin.set(-ship.width, height * ship.height, (station - .5) * ship.length);
+    for (let i = 0; i < coords.length; i += 9) {
+      a.fromArray(coords, i);
+      b.fromArray(coords, i+3);
+      c.fromArray(coords, i+6);
+      if (ray.intersectTriangle(a, b, c, false, hit)) return true;
+    }
+    return false;
+  };
+}
+
+test('The Finalizer has an open bow ahead of the recessed hangar', () => {
+  const solid = sideProfile('resurgent');
+  for (const z of [.12, .23]) {
+    assert.ok(solid(z, -.095) && solid(z, -.225));
+    assert.ok(!solid(z, -.16));
+  }
+  assert.ok(solid(.32, -.16));
+});
+
+test('The Invisible Hand has a transverse hangar between its forward and aft hulls', () => {
+  const solid = sideProfile('invisible-hand');
+  for (const z of [.46, .54]) {
+    assert.ok(solid(z, -.09) && solid(z, -.25));
+    assert.ok(!solid(z, -.17));
+  }
+  assert.ok(solid(.39, -.17) && solid(.63, -.17));
+});
 
 test('The Lucrehulk carries a full-size detachable core', () => {
   const {ship, coords} = hull('lucrehulk');

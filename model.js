@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import {fleet} from './models/fleet.js';
 import {enterprise} from './models/enterprise.js';
 import {D,clamp} from './geo.js';
-const federation = new Set('galaxy nebula constitution excelsior sovereign nx voyager defiant discovery miranda prometheus akira oberth orville olympic-trek danube soyuz norway freedom daedalus-trek'.split(' '));
+const federation = new Set('galaxy nebula constitution excelsior sovereign nx voyager nova california defiant discovery miranda prometheus akira oberth orville olympic-trek danube soyuz norway freedom daedalus-trek'.split(' '));
 
 // Split geometry from rendering so the projection also works without WebGL.
 export function model(ship, simple=false) {

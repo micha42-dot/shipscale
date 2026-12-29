@@ -269,9 +269,8 @@ export function enterprise(THREE, ship = {}) {
   // Smaller Starfleet classes reuse the same drafting conventions and have
   // their own planforms, longitudinal sections, nacelle and pylon placements.
   function disc(r,d,h,y=0,taper=0,z=d) {
-    // The Intrepid and Sovereign bows have a shallow underside over the
-    // deflector, without the protruding sensor dome of the earlier saucers.
-    const integrated=shape==='voyager'||shape==='sovereign';
+    // The Sovereign bow has a shallow underside above the deflector.
+    const integrated=shape==='sovereign';
     const rows=[[-1,.09],[-.81,.22],[-.52,.46],[-.29,.83],[-.26,.98],
       [-.17,1],[.12,1],[.23,.99],[.33,.79],[.63,.43],[.87,.32],[.98,.17]];
     if(integrated) for(const row of rows) {
@@ -559,6 +558,202 @@ export function enterprise(THREE, ship = {}) {
     }
   }
 
+  function voyager() {
+    // Intrepid, with the variable pylons lowered. Stations are metres aft
+    // of the bow. The paired nacelles stop short of the central fantail.
+    // Each deck station gives z, half-beam, rim height and crown height.
+    const plan = [
+      [0,.5,0,2],[1,6,0,2.4],[4,12,0,3.8],[9,18.3,0,5.4],
+      [16,25,0,7.8],[26,33,0,10.8],[38,40.5,0,13.7],
+      [51,47,0,16],[66,53.1,0,18.3],[81,58.2,0,20.2],
+      [96,61.7,0,21.6],[111,63.8,0,22.6],[126,64.7,0,23],
+      [138,64.6,0,23],[151,63.2,0,23],[162,61.2,0,23],
+      [173,58,0,22.7],[183,54,0,22.1],[194,47.5,-.4,20.4],
+      [205,40.4,-2,16.3],[216,33.2,-4.5,11.1],[222,29,-5.7,9.3],
+      [228,27,-6.8,8.1],[237,26,-8,6.6],[250,24.5,-9.6,5],
+      [268,22.3,-11,3.3],[285,20.6,-12,1.8],[302,19.5,-12.5,.4],
+      [314,18.9,-12.8,-.6],[320,18,-13,-1.7],[325,17,-13,-7],
+      [331,14,-13,-11.2],[337,11,-13,-11.3],[341,7.3,-13,-11.3],
+      [343,2,-13,-11.5]
+    ];
+    function station(z) {
+      const i=plan.findIndex(row=>row[0]>=z);
+      if(i<=0) return i===0 ? plan[0] : plan[plan.length-1];
+      const a=plan[i-1], b=plan[i];
+      const fraction=(z-a[0])/(b[0]-a[0]);
+      return b.map((v,k)=>mix(a[k],v,fraction));
+    }
+    // A broad flat rim rolls into a domed upper hull. The shoulders
+    // narrow continuously into the engineering deck behind the bridge.
+    function upper([z,w,rim,peak],u) {
+      const edge=abs(u), rise=peak-rim-1.6;
+      const slope=1-Math.pow(edge,1.65);
+      const channel=Math.max(0,Math.min(1,(z-5)/10,(105-z)/32));
+      const groove=Math.max(0,1-edge*4)*channel*1.55;
+      return [u*w,rim+1.6+rise*slope-groove,z];
+    }
+    const crown=[-1,-.97,-.9,-.8,-.7,-.6,-.5,-.4,-.3,-.24,-.16,-.08,0,
+      .08,.16,.24,.3,.4,.5,.6,.7,.8,.9,.97,1];
+    const belly=[1,.98,.85,.67,.5,.25,0,-.25,-.5,-.67,-.85,-.98,-1];
+    function underside([z,w,rim],u) {
+      const dip=Math.max(0,Math.min(1,(z-28)/50,(145-z)/32));
+      return [w*u,rim-1.9-4.25*dip*Math.max(0,1-1.65*u*u),z];
+    }
+    const count=crown.length+belly.length;
+    loft(plan,(row,a)=>{
+      const i=Math.round(a*count/tau);
+      if(i<crown.length) return upper(row,crown[i]);
+      return underside(row,belly[i-crown.length]);
+    },count);
+    const top=(z,u,lift=.16)=>{
+      const [x,y]=upper(station(z),u);
+      return [x,y+lift,z];
+    };
+    for(const s of sides) {
+      for(const u of [1,.975,.87,.71,.46,.27]) {
+        stroke(plan.slice(0,u===1?undefined:u>.85?27:23).map(r=>top(r[0],s*u)),u===1?3:0);
+      }
+      stroke(plan.map(([z,w,rim])=>[s*w,rim-1.9,z]),2);
+      for(const z of [16,29,44,60,78,97,115,137,156,175,194,214]) {
+        stroke(crown.filter(u=>u>=.24).map(u=>top(z,s*u)),0);
+      }
+      // Split, swept phaser strips with a gap for the forward sensors.
+      for(const d of [-.012,.012]) {
+        const points=[];
+        for(let z=52;z<=152;z+=2) {
+          const u=.22+.43*Math.sqrt(1-((z-134)/83)**2);
+          points.push(top(z,s*(u+d),.38));
+        }
+        stroke(points,3);
+      }
+      for(const [a,b,u] of [[164,180,.75],[189,200,.79],[226,245,.74]]) {
+        stroke([top(a,s*u),top((a+b)/2,s*u),top(b,s*u)],2);
+      }
+      for(let i=0;i<32;i++) {
+        const z=24+i*5.2;
+        if(i%6===2) continue;
+        for(const u of [.8,.92]) {
+          segment(top(z,s*u,.25),top(z+1.65,s*u,.25),2);
+        }
+        const rim=t=>[s*station(t)[1],.2,t];
+        segment(rim(z),rim(z+2.6),2);
+      }
+      for(const z of [55,73,93,113,128,150,166,183]) {
+        const a=s*.695,b=s*.75;
+        stroke([top(z,a),top(z,b),top(z+3,b),top(z+3,a),top(z,a)],1);
+      }
+      for(const u of [.65,.68,.85,.872]) {
+        const path=[];
+        for(let z=12;z<=148;z+=2) {
+          const offset=Math.min(1,Math.sqrt((z-10)/29));
+          path.push(underside(station(z),s*u*offset));
+        }
+        stroke(path,u>.8?3:1);
+      }
+    }
+    // Ventral aeroshuttle hatch, its two small outboard bays and sensor arc.
+    decks([[-7.5,8,15,93],[-7.2,15,23,93],[-6.3,18,26,93],[-4.8,20,29,93]],0,.8,48,1);
+    for(const s of sides) {
+      stroke([[s*3,-7.7,80],[s*5,-7.7,90],[s*11,-7.5,94],[s*11,-7.5,101],
+        [s*5,-7.7,99],[s*4,-7.7,107],[0,-7.7,107]],2);
+    }
+    for(const r of [1,1.09]) arc(a=>[13*r*sin(a),-7.4,87-16*r*cos(a)],2,-1.34,1.34,32);
+    // Inset auxiliary deflector and long forward sensor strip.
+    for(const [z0,z1,w] of [[11,30,5.5],[33,69,4.7],[76,101,12]]) {
+      const points=[];
+      for(let i=0;i<=24;i++) {
+        const a=tau*i/24, z=mix(z0,z1,.5-.5*pow(cos(a),.65));
+        points.push(top(z,w*pow(sin(a),.7)/station(z)[1],.28));
+      }
+      stroke(points,3);
+      if(z0<70) for(let z=z0+4;z<z1-2;z+=3.8) {
+        const f=w*.74/station(z)[1];
+        stroke([top(z,-f,.31),top(z,0,.31),top(z,f,.31)],2);
+      }
+    }
+
+    // The aft command platform is much lower than the bridge dome.
+    hull([[101,20,7,2],[106,21.7,13,3.4],[113,22,17,4.7],
+      [127,22,19,5.3],[149,22,19.5,5.3],[173,21.5,17.4,5.7],
+      [182,20,16.7,6],[193,18.5,15,5.2],[210,14,13,4.4],
+      [229,8.2,11,3.7],[246,4.7,9.5,2.4],[277,1.2,7.5,2.1],
+      [305,-1,5,1.8]],0,.54,8,1);
+    decks([[26.4,13.7,21,140],[28.7,12.4,20,140],[29.1,9.7,15,139]],0,.75,40,2);
+    decks([[28.5,7.8,10.1,138],[30,7.5,9,138],[32.5,6.8,8,138],
+      [33.5,5.9,6.8,138],[34,3.1,3.8,138]],0,.91,36,2);
+    for(const s of sides) {
+      hull([[130,28.5,1.8,.85],[134,29.3,2.2,1.55],[143,29,2.4,1.6],
+        [147,28,2,1]],s*10.4,.51,4);
+      stroke([[s*6,29.2,142],[s*4,29.1,152],[s*4,28.8,157]],2);
+    }
+    for(const [z,y,w] of [[174,27.1,9.8],[206,19,5.2]]) {
+      hull([[z-4,y, .8*w,.9],[z-3,y+.45,w,1.3],[z+4,y-.35,w,1.4]],0,.35,4,2);
+      for(let j=-3;j<=3;j++) segment([j*w/4,y+1.85,z-3],[j*w/4,y+1.05,z+4],2);
+    }
+    // A rounded engineering hull with a raked, recessed main dish.
+    // The forward rim follows the slant of the dish down from the saucer.
+    const lower=[
+      [149,-15,21,12],[154,-15,24,14.4],[163,-15,27,16.2],
+      [178,-15,28.5,17],[194,-15,28.3,17],[213,-14.5,27.7,16.7],
+      [232,-14,26.4,16],[250,-13.6,24.6,14.6],[267,-13.4,22,13.4],
+      [277,-13,19.7,12.3],[283,-12,16,10],[290,-11,13,7.4],
+      [305,-10,11,5.3],[320,-11,8,4]
+    ];
+    const ventral=([z,y,w,h],a)=>{
+      const t=cos(a), rise=h*t;
+      return [w*sin(a)*(1+.09*t),y+rise,z-.6*rise*Math.max(0,1-(z-149)/24)];
+    };
+    loft(lower,ventral,48);
+    for(const a of [.45,.74,1,1.25,1.55,1.9,2.25,2.7]) for(const s of sides)
+      stroke(lower.map(row=>ventral(row,s*a)),a===1.55?2:0);
+    for(const row of lower.slice(0,-2)) arc(a=>ventral(row,a),1,0,tau,48);
+    const dish=([r,depth],a)=>{
+      const y=8.9*r*cos(a);
+      return [18.5*r*sin(a)*(1+.19*cos(a)),-16+y,146.8-.6*y+depth];
+    };
+    const bands=[[1.03,4],[1,0],[.94,-.5],[.77,-.4],[.65,.4],[.44,1],[.08,1.4]];
+    loft(bands,dish,48,true,true);
+    for(const row of bands.slice(1)) arc(a=>dish(row,a),2,0,tau,48);
+    for(let i=0;i<48;i++) segment(dish(bands[2],tau*i/48),dish(bands[4],tau*i/48),2);
+
+    // Deck-level shuttlebay, sloping door and the projecting landing pad.
+    hull([[303,-5,13,5],[318,-5.5,12,4.5],[324,-7.2,11,3.7],
+      [329,-10,9,2.2]],0,.48,8);
+    for(let i=0;i<5;i++)
+      segment([-8,-3.3-1.55*i,322+1.8*i],[8,-3.3-1.55*i,322+1.8*i],3);
+    for(const s of sides) {
+      stroke([[s*7,-11,331],[s*7,-11,338],[s*3,-11,339]],2);
+      stroke([[s*3,-11,331],[s*3,-11,338]],1);
+    }
+
+    // The cylinders across the pylons are the hinges, longitudinal in Z.
+    wings([[16,-12.7,288,4.6,24],[23,-13,293,3,26],[30,-13,295,2.1,26],
+      [33,-13,295,2,26],[40,-13,293,2,25],[50,-13,289,2.2,28],[55,-13,288,2.8,28]],.35);
+    for(const s of sides) {
+      hull([[268,-13,2.2,2.35],[270,-13,2.7,2.75],[319,-13,2.7,2.75],
+        [321,-13,2.2,2.35]],s*31.6,1,4,2);
+      hull([[282,-13,3,3],[286,-13,4.1,3.7],[314,-13,4.1,3.8],
+        [319,-13,3.4,3.2]],s*40,.41,4,1);
+      for(const z of [285,289,305,312]) segment([s*36.5,-9.1,z],[s*43.5,-9.1,z],2);
+      const x=s*58;
+      const rows=[[233,-13.6,2.6,1.8],[234,-13.6,4.3,3.1],[236,-13.6,5.7,4.1],
+        [241,-13.6,6.4,4.9],[251,-13.6,6.8,5.55],[254,-13.6,7.1,6.2],
+        [261,-13.6,7.6,6.45],[280,-13.6,8.2,6.7],[316,-13.6,8.5,6.9],
+        [323,-13.6,8.5,6.9],[327,-13.6,7.7,6.25],[330,-13.6,5.8,4.65],
+        [331,-13.6,3,2.5]];
+      const at=hull(rows,x,.72,8,1);
+      for(const d of sides) {
+        for(const a of [1.32,1.82]) stroke(rows.slice(5,-1).map(r=>at(r,d*a)),3);
+        stroke(rows.slice(1,6).map(r=>at(r,d*.86)),3);
+      }
+      for(let i=0;i<4;i++) arc(a=>at([251+i,-13.6,6.95+i*.09,5.7+i*.22],a),2,0,tau,32);
+      for(const y of [-1,1]) {
+        hull([[253,-13.6+y*5.4,1.6,.6],[260,-13.6+y*6.2,3.2,.95],
+          [314,-13.6+y*6.5,3.6,1],[320,-13.6+y*6.1,2.9,.9]],x,.62,4,1);
+      }
+    }
+  }
+
   function streamlined() {
     if(shape==='sovereign') {
       disc(117.75,159,21,13,.20);
@@ -572,7 +767,7 @@ export function enterprise(THREE, ship = {}) {
       wings([[30,-1,367,14,63],[55,3,399,11,56],[72,12,427,9,43],
         [91,23,451,8,31],[105,32,472,10,34]]);
       engines(105,31.75,352,328,15,15,'blade');
-    } else if(ship.id==='equinox') {
+    } else if(shape==='nova') {
       // Nova-class auxiliary deflector in a recess between two bow tips.
       for(const s of sides) {
         hull([[0,4,1.3,1,6*s],[4,4,3.3,1.9,6.8*s],[11,4,5.1,2.7,7.8*s],
@@ -587,23 +782,6 @@ export function enterprise(THREE, ship = {}) {
       deflector(43,-3,8,4);
       wings([[8,0,105,5,16],[17,5,111,3,13],[26,13,117,3,10]]);
       engines(26,13.8,85,80,5,4.5,'blade');
-    } else if(shape==='voyager') {
-      // With the pylons lowered, the short warp units sit beside the
-      // shuttlebay. The saucer blends into a continuous dorsal spine.
-      disc(63.75,96,18,8,.31);
-      hull([[139,-6,15,9],[149,-9,25,14],[165,-9,33,20],[181,-9,39,21],
-        [206,-8,39,21],[233,-6,36,19],[259,-3,29,16],[278,0,15,9]],0,.78,12);
-      deflector(138,-6,15,9);
-      hull([[77,23,8,3],[91,25,13,7],[101,25,15,7],[112,24,17,7],
-        [147,18,24,11],[185,13,28,13],[219,9,24,11],[258,6,17,8],
-        [278,4,13,5]],0,.61,10);
-      bridge(0,31.7,99,7);
-      wings([[19,-4,238,8,34],[36,-7,246,6,31],[46,-10,252,4,28],[58,-10,259,5,26]]);
-      for(const s of sides) {
-        hull([[232,-10,3,2],[236,-10,7,4.5],[244,-10,8.5,6],[256,-10,8.5,6],
-          [265,-10,8,5.7],[316,-10,7,5.5],[324,-10,6,4.4],[329,-10,5,2],
-          [341,-10,3,1.8],[343,-10,2,1]],s*58,.61,12);
-      }
     } else {
       // Prometheus, with a sharply tapering bow and four warp nacelles.
       hull([[0,16,5,2],[13,16,10,5],[109,16,45,11],[174,16,74,16],
@@ -789,6 +967,144 @@ export function enterprise(THREE, ship = {}) {
     engines(99,-5,209,155.77,13.805,7);
   }
 
+  function california() {
+    // Metres from the bow. The nacelle axes define y=0. Station estimates
+    // follow the California side elevation and stills on Ex Astris Scientia.
+    const centre=172.5, engineX=91;
+    const profile=[[82,14],[83,42],[84,82],[86,111],[89,147],[92,164],
+      [94,171],[95,centre],[105,centre],[107,170],[109,153],
+      [111,124],[113,91],[114,66],[115,53],[116,39]];
+    const polar=(r,y,a)=>[r*sin(a),y,centre-r*cos(a)];
+    const ring=([y,r],a)=>polar(r,y,a);
+    loft(profile,ring,96);
+    for(const i of [1,3,5,7,8,10,11,13,14]) {
+      arc(a=>ring(profile[i],a),i===7||i===8?3:1,0,tau,96);
+    }
+    // Three staggered rows of rim windows, interrupted by docking ports.
+    for(let i=0;i<144;i++) {
+      const a=i*tau/144;
+      if(i%12===0) {
+        stroke([[96,a-.016],[96,a+.016],[104,a+.016],[104,a-.016],[96,a-.016]]
+          .map(([y,t])=>polar(centre,y,t)),2);
+      } else {
+        for(const y of [97,100,103]) {
+          const t=a+(y===100?.005:0);
+          segment(polar(centre,y,t),polar(centre,y,t+.018),y===100?3:1);
+        }
+      }
+    }
+    for(let i=0;i<48;i++) {
+      const a=tau*i/48;
+      stroke(profile.slice(2,7).map(row=>ring(row,a)),0);
+      stroke(profile.slice(9,i%3===0?15:12).map(row=>ring(row,a)),0);
+      for(let j=0;j<3;j++) {
+        const t=a+j*tau/144;
+        segment(polar(132,110.8,t),polar(132,110.8,t+.023),2);
+        segment(polar(151,89,t),polar(158,90,t),2);
+      }
+    }
+    // Low bridge cap, two longitudinal housings and the raised V running
+    // out to the aft rim. The command stripe loops around the bridge.
+    decks([[114,46,46,centre],[117,42,42,centre],[118,37,37,centre],
+      [124,34,35,centre],[125,30,31,centre]],0,1,56);
+    hull([[140,122,5,2],[148,123,8,3],[181,123,10,3],[202,122,10,3],
+      [244,118,5,3],[267,115,3,2]],0,.6,6);
+    hull([[192,115,16,5],[224,115,40,5],[262,112,74,5],
+      [284,110,87,4],[304,109,66,3],[322,106,38,3]],0,.65,8);
+    for(const r of [100,105,126]) arc(a=>polar(r,123-r*.067,a),2,2.52,3.76,32);
+    for(const r of [103,112,118]) arc(a=>polar(r,85.3+(r-103)*.09,a),2,0,tau,96);
+    for(const r of [62,68,138,141]) {
+      const stop=r<100?2.16:2.33;
+      arc(a=>polar(r,r<100?114.8:110.4,a),3,-stop,stop,80);
+    }
+    for(const s of sides) {
+      hull([[128,112,3,1],[142,114,6,3],[177,114,7,3],[208,113,6,3],
+        [221,112,4,1]],s*81,.48,6);
+      hull([[184,114,9,4,s*22],[206,114,18,6,s*39],[241,112,20,6,s*75],
+        [270,109,18,6,s*106],[285,105,11,6,s*114],[289,101,10,5,s*115]],0,.48,6);
+      for(const d of sides) stroke([[s*(29+5*d),120,194],[s*(39+6*d),120.1,206],
+        [s*(75+6*d),118.1,241],[s*(106+6*d),115.1,270],[s*(114+5*d),111,285]],2);
+      for(const r of [62,68]) stroke([polar(r,114.8,s*2.16),
+        [s*(r+25),112.9,231],[s*(r+60),109.5,271]],3);
+      for(let j=0;j<6;j++) {
+        const a=s*(.38+j*.16);
+        segment(polar(35,122,a),polar(35,122,a+s*.08),3);
+      }
+      // Recessed shuttlebay doors at the ends of the V and two impulse
+      // exhausts under the trailing edge of the disc.
+      for(const y of [96,98,100,102,104]) {
+        arc(a=>polar(centre,y,s*a),y===96||y===104?3:1,2.18,2.43,10);
+      }
+      for(const y of [89,90.5,92]) arc(a=>polar(147+(y-89)*5,y,s*a),3,2.62,2.96,12);
+    }
+
+    // An open, aft-raked frame supports each engine. Both spars splay
+    // outwards on the way down. They meet at the foot and saucer saddle.
+    const spars=[
+      [[12,7,46,216,91],[18,7,39,216,91],[23,6,28,207,90],[29,5,26,204,89]],
+      [[26,5,11,190,90],[33,5,10,187,88],[74,5,12,161,78],[82,6,14,155,76]],
+      [[26,5,9,221,90],[33,5,8,217,88],[74,5,7,196,78],[82,6,9,193,76]],
+      [[78,5,23,176,77],[82,7,35,175,76],[86,10,39,174,75],[90,11,40,174,75]]
+    ];
+    for(const s of sides) {
+      const strut=([y,w,d,z,x],a)=>[s*(x+w*pow(sin(a),.46)),y,z-d*pow(cos(a),.46)];
+      for(const rows of spars) {
+        loft(rows,strut,16,true,s<0);
+        for(let i=0;i<8;i++) stroke(rows.map(row=>strut(row,i*PI/4)),i%2?1:0);
+      }
+      for(const rows of spars.slice(1,3)) {
+        for(const f of [.15,.45,.75]) {
+          const row=rows[1].map((v,i)=>mix(v,rows[2][i],f));
+          arc(a=>strut(row,a),1,0,tau,16);
+        }
+      }
+      // Rounded collectors with two collars transition to flat-sided warp
+      // housings. The long grilles end in a sharply raked exhaust plane.
+      const x=s*engineX;
+      const intake=[[135,0,3,3],[136,0,8,8],[138,0,11,11],[150,0,15,15],
+        [152,0,15.5,15.5],[153,0,14,14],[158,0,14,14],[159,0,16,16],
+        [162,0,16,16],[163,0,15,15],[166,0,15,15],[167,0,17,17],
+        [195,0,17,17],[220,0,15,15],[228,0,12,12]];
+      const collector=hull(intake,x,1,8);
+      for(const i of [2,3,6,9,11]) arc(a=>collector(intake[i],a),3,0,tau,32);
+      const body=[[181,10,8,5],[198,6,14,10],[217,1,17,16],[247,1,17,16],
+        [277,1,17,16],[453,1,16,16],[492,1,16,16],[518.7,1,16,16]];
+      const casing=([z,y,w,h],a)=>{
+        const dy=h*pow(cos(a),.48);
+        return [x+w*pow(sin(a),.48),y+dy,z+(z>518?dy*16.5/16:0)];
+      };
+      loft(body,casing,32);
+      for(const row of body.slice(1)) arc(a=>casing(row,a),1,0,tau,32);
+      for(let i=0;i<12;i++) stroke(body.map(row=>casing(row,i*PI/6)),i%3?1:2);
+      for(const d of sides) {
+        stroke([[x+d*5,17,252],[x+d*5,17,492],[x+d*4,17,522]],2);
+        const grille=(z,y)=>[x+d*(17.1-Math.max(0,Math.min(1,(z-277)/176))),y,z];
+        for(const y of [-6,-4,4,6,8]) {
+          segment(grille(253-y*.42,y),grille(503+y,y),abs(y)===6?3:2);
+        }
+        for(let j=0;j<28;j++) {
+          const z=261+j*8.6;
+          segment(grille(z,-4),grille(z+3,4),j%4?0:1);
+        }
+        segment([x+d*15,7,167],[x+d*15,7,195],3);
+      }
+      for(const r of [.88,.73]) arc(a=>{
+        const [px,y,z]=casing(body.at(-1),a);
+        return [mix(x,px,r),mix(1,y,r),mix(518.7,z,r)];
+      },3,0,tau,32);
+    }
+    // The deflector pod is carried only by a crossbeam between the two
+    // nacelles. Its flared lip surrounds a recessed, forward-facing dish.
+    wings([[27,9,359,5,19],[47,9,360,4,15],[73,9,364,4,15],[88,9,366,6,19]]);
+    const dish=[[324,2,1],[322,8,4],[318,14,7],[315,18,9],[315,20,11],
+      [318,23,12],[329,32,14],[348,39,16],[374,40,16],[394,35,14],
+      [416,24,10],[431,11,6]].map(([z,w,h])=>[z,9,w,h]);
+    const pod=hull(dish,0,.79,12);
+    for(const row of dish.slice(0,6)) arc(a=>pod(row,a),2,0,tau,32);
+    for(let i=0;i<24;i++) stroke(dish.slice(0,4).map(row=>pod(row,i*tau/24)),1);
+    decks([[20,30,49,359],[25,28,43,357],[29,24,38,355],[32,21,35,355]],0,.73,40);
+  }
+
   function singleEngine() {
     disc(115.8,115.8,20,29.2);
     decks([[-45,11,37,271],[-32,15,43,261],[12,20,49,190],
@@ -812,9 +1128,11 @@ export function enterprise(THREE, ship = {}) {
     case 'daedalus-trek': sphericalCruiser(); break;
     case 'danube': runabout(); break;
     case 'norway': norway(); break;
+    case 'california': california(); break;
     case 'freedom': singleEngine(); break;
+    case 'voyager': voyager(); break;
     case 'sovereign':
-    case 'voyager':
+    case 'nova':
     case 'prometheus': streamlined(); break;
     case 'defiant': escort(); break;
     case 'discovery': discovery(); break;

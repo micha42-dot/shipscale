@@ -2,6 +2,8 @@
 
 [Open ShipScale](https://micha42-dot.github.io/shipscale/) · [Explore the Kelvin Enterprise over Munich](https://micha42-dot.github.io/shipscale/#ship=enterprise-kelvin&place=Marienplatz%2C+Munich)
 
+[USS Voyager](https://micha42-dot.github.io/shipscale/#ship=voyager) · [USS Cerritos](https://micha42-dot.github.io/shipscale/#ship=cerritos)
+
 Place a fictional spacecraft over a real location at 1:1 scale. Switch between a 3D view and a flat footprint, adjust transparency, measure distances and compare the ship with nearby buildings.
 
 The models are schematic. Each entry in the ship library links to a source and marks estimated dimensions.
@@ -32,6 +34,8 @@ The build recreates `dist/` with the static app, ship catalog, models, map asset
 The models use local coordinates with the bow facing negative Z and the upper decks facing positive Y. The renderer fits each model to its catalog dimensions. To catch distorted shapes, the tests also compare the scale factors on all three axes and measure features on the fitted geometry. The largest scale factor must be less than 1.08 times the smallest. This limit controls stretching during rendering. It does not measure accuracy against a studio model.
 
 The Star Trek profile checks use approximate proportions from [Ex Astris Scientia](https://www.ex-astris-scientia.org/schematics.htm), including the [Crossfield plan view](https://www.ex-astris-scientia.org/schematics/dis-crossfield-top.jpg), [Klingon ships](https://www.ex-astris-scientia.org/schematics/klingon_ships.htm) and [Romulan ships](https://www.ex-astris-scientia.org/schematics/romulan_ships.htm). The [Ha’tak](https://stargate-wiki.de/wiki/Ha%27tak) uses the 450 m pyramid base edges from the 2020 concept drawing. The [Sulaco](https://fr.wikipedia.org/wiki/USS_Sulaco) has four main engines. Where a reference gives only overall dimensions, the shapes and positions of individual parts are approximate.
+
+The [Intrepid multi-view drawings](https://www.ex-astris-scientia.org/scans/intrepid1.htm) show Voyager at impulse with lowered pylons. The shuttlebay extends aft of both nacelles. The [California-class profile](https://www.ex-astris-scientia.org/schematics/low_federation.htm) and [length estimate discussion](https://www.ex-astris-scientia.org/articles/scaling-issues.htm#cerritos) informed the model of the Cerritos. Its beam, height and lateral engine spacing are approximate.
 
 ## Deploy to GitHub Pages
 
