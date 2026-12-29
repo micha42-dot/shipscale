@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#14171b">
+  <meta name="description" content="Place a spacecraft over your city at actual size. Explore 3D models and footprints, measure distances and compare ships with real buildings.">
+  <title>ShipScale — Spaceships at real-world scale</title>
+  <link rel="icon" href="assets/logo.svg?v=3">
+  <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/munich.jpg" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/lucide.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./" aria-label="ShipScale home">
+      <img src="assets/logo.svg?v=3" alt="" width="40" height="40"><span>ShipScale</span>
+    </a>
+    <div id="location">
+      <form id="search" role="search">
+        <i data-lucide="map-pin"></i>
+        <input id="address" type="search" aria-label="Search for a place or address" placeholder="Search a place or address" autocomplete="off" value="Marienplatz, Munich">
+        <button aria-label="Search" title="Search"><i data-lucide="search"></i></button>
+      </form>
+      <span class="divider"></span>
+      <button id="locate" title="Use my location" aria-label="Use my location"><i data-lucide="locate-fixed"></i></button>
+      <div id="results" class="panel" hidden></div>
+    </div>
+    <div class="top-actions">
+      <button id="help" aria-label="Help and sources" title="Help and sources"><i data-lucide="circle-help"></i><span>Help</span></button>
+      <button id="share" aria-label="Share view" title="Share view"><i data-lucide="share-2"></i><span>Share view</span></button>
+    </div>
+  </header>
+  <main id="stage">
+    <div id="scene" tabindex="0" role="application" aria-label="Interactive map. Pan with the arrow keys and zoom with plus and minus.">
+      <canvas id="ground"></canvas><div class="toning"></div>
+      <canvas id="features"></canvas>
+      <canvas id="ship"></canvas>
+      <canvas id="guides"></canvas>
+      <div id="markers"></div>
+    </div>
+    <aside id="left" aria-label="Ship controls">
+      <section id="spec" class="panel" aria-labelledby="name">
+        <div class="intro">
+          <div class="row"><span id="franchise"></span>
+            <div class="arrows">
+              <span id="shipIndex"></span>
+              <button id="prev" class="icon" title="Previous ship" aria-label="Previous ship"><i data-lucide="chevron-left"></i></button>
+              <button id="next" class="icon" title="Next ship" aria-label="Next ship"><i data-lucide="chevron-right"></i></button>
+            </div>
+          </div>
+          <div class="row"><h1 id="name" aria-live="polite"></h1><button class="icon" id="details" aria-label="Ship details and sources" title="Ship details and sources"><i data-lucide="info"></i></button></div>
+          <div id="variant"></div>
+        </div>
+        <div id="profile"><canvas role="img" aria-label="Ship side view"></canvas></div>
+        <div id="dimensions"></div>
+        <button id="choose" class="primary" title="Browse ships"><i data-lucide="layout-grid"></i><span>Browse ships</span></button>
+      </section>
+      <section id="setup" class="panel">
+        <button id="toggleSetup" class="row" aria-expanded="true" aria-controls="settings">
+          <span><i data-lucide="sliders-horizontal"></i>Projection<span id="currentProjection"></span></span><i data-lucide="chevron-up"></i>
+        </button>
+        <div id="settings">
+          <div id="projection" role="group" aria-label="Ship projection">
+            <button data-projection="spatial" title="Show the 3D model"><i data-lucide="box"></i>3D model</button>
+            <button data-projection="ground" title="Project the ship onto the ground"><i data-lucide="layers-2"></i>Footprint</button>
+          </div>
+          <label for="heading" class="row">Heading <output id="deg" for="heading"></output></label>
+          <input type="range" min="0" max="359" id="heading" aria-label="Heading in degrees">
+          <label for="transparency" class="row">Transparency <output id="transparencyValue" for="transparency">0%</output></label>
+          <input type="range" min="0" max="100" value="0" id="transparency" aria-label="Transparency in percent">
+          <label class="row switch"><span><i data-lucide="move-horizontal"></i>Dimensions</span><input id="dims" type="checkbox" checked></label>
+          <label class="row switch"><span><i data-lucide="crosshair"></i>Reference points</span><input id="refs" type="checkbox"></label>
+        </div>
+      </section>
+    </aside>
+    <div id="right">
+      <button id="compass" aria-label="Point north" class="panel" title="Point north · Drag to rotate">
+        <svg viewBox="0 0 48 52" aria-hidden="true"><text x="24" y="12" font-size="10" text-anchor="middle" fill="currentColor">N</text>
+          <path fill="var(--accent)" d="M24 15 31 30 24 28 17 30Z"/><path fill="#89919c" d="M24 43 31 30 24 28 17 30Z"/>
+        </svg>
+      </button>
+      <div id="view" class="panel" role="group" aria-label="Map view">
+        <button id="flat" title="View from above">2D</button>
+        <button id="tilt" title="Show and center the 3D model">3D</button>
+      </div>
+      <div class="panel stack">
+        <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+        <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+      </div>
+      <button id="frame" class="panel" title="Fit ship to screen" aria-label="Fit ship to screen"><i data-lucide="scan"></i></button>
+      <button id="layers" class="panel" title="Map layers and tilt" aria-label="Map layers and tilt" aria-expanded="false" aria-controls="layersMenu"><i data-lucide="layers-3"></i></button>
+      <div id="layersMenu" class="panel" hidden>
+        <strong>Map layers</strong>
+        <button data-layer="aerial"><i data-lucide="satellite"></i>Satellite<i data-lucide="check"></i></button>
+        <button data-layer="streets"><i data-lucide="map"></i>Streets<i data-lucide="check"></i></button>
+        <label for="pitch" class="row">Tilt<output for="pitch" id="pitchDeg"></output></label>
+        <input type="range" id="pitch" min="0" max="72" value="49">
+      </div>
+    </div>
+    <div id="tray">
+      <div id="context" class="panel" hidden></div>
+      <nav class="panel" aria-label="Tools">
+        <button data-mode="map"><i data-lucide="hand"></i><span>Pan</span></button>
+        <button data-mode="move"><i data-lucide="move"></i><span>Place</span></button>
+        <button data-mode="measure"><i data-lucide="ruler"></i><span>Measure</span></button>
+        <button data-mode="height"><i data-lucide="building-2"></i><span>Compare height</span></button>
+        <span class="divider"></span>
+        <button id="reset" title="Reset view" aria-label="Reset view"><i data-lucide="rotate-ccw"></i></button>
+      </nav>
+    </div>
+    <div id="mapWarning" class="panel" role="status" hidden>Map unavailable. Check your internet connection.</div>
+    <div id="scale"><span></span><div></div></div>
+    <button id="credits" title="Map credits"></button>
+    <div id="toast" role="status" hidden></div>
+  </main>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="modal-head row"><h2 id="library-title">Ship library <small id="count"></small></h2>
+      <button class="icon close" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div class="filters">
+      <label id="filter"><i data-lucide="search"></i><input id="query" type="search" placeholder="Search ships" aria-label="Search ships"></label>
+      <select id="group" aria-label="Franchise"><option value="">All franchises</option></select>
+      <select id="sort" aria-label="Sort order">
+        <option value="default">Featured</option><option value="small">Shortest first</option>
+        <option value="large">Longest first</option><option value="name">Name A–Z</option>
+      </select>
+    </div>
+    <div id="ships"></div>
+  </dialog>
+  <dialog id="info" aria-labelledby="info-title"><div class="modal-head row"><h2 id="info-title"></h2>
+    <button class="icon close" aria-label="Close"><i data-lucide="x"></i></button></div><article></article>
+  </dialog>
+</body></html>
